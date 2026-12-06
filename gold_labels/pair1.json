@@ -1,0 +1,22 @@
+
+{
+  "pair_id": "batch-normalization-pair1",
+  "domain": "computer science / machine learning",
+  "paper_a": {
+    "title": "Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift",
+    "authors": "Sergey Ioffe and Christian Szegedy",
+    "year": 2015,
+    "doi_or_url": "https://proceedings.mlr.press/v37/ioffe15.html"
+  },
+  "paper_b": {
+    "title": "How Does Batch Normalization Help Optimization?",
+    "authors": "Shibani Santurkar, Dimitris Tsipras, Andrew Ilyas and Aleksander Madry",
+    "year": 2018,
+    "doi_or_url": "https://proceedings.neurips.cc/paper/2018/hash/905056c1ac1dad141560467e0a99e1cf-Abstract.html"
+  },
+  "conflicting_claim": "Whether Batch Normalization improves training primarily by reducing internal covariate shift or through smoothing the optimization landscape.",
+  "conflict_type": "methodological_disagreement",
+  "evidence_a": "The paper introduces internal covariate shift as changes in the distribution of network layer inputs during training. It proposes Batch Normalization to reduce these changes by normalizing layer inputs, helping stabilize and accelerate deep network training.",
+  "evidence_b": "The paper argues that Batch Normalization's success is not primarily explained by reducing internal covariate shift. Instead, it presents evidence that Batch Normalization makes the optimization landscape smoother, improving gradient predictability and optimization.",
+  "explanation": "Ioffe and Szegedy motivate Batch Normalization through the reduction of internal covariate shift. Santurkar and colleagues challenge this explanation and argue that Batch Normalization works primarily by smoothing the optimization landscape. The disagreement concerns the explanation of the method's effectiveness."
+}

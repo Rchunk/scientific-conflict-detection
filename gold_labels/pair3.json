@@ -1,0 +1,21 @@
+{
+  "pair_id": "pair3",
+  "domain": "computer science / machine learning",
+  "paper_a": {
+    "title": "The Marginal Value of Adaptive Gradient Methods in Machine Learning",
+    "authors": "Ashia C. Wilson et al.",
+    "year": 2017,
+    "doi_or_url": "https://proceedings.neurips.cc/paper/2017/hash/81b3833e2504647f9d794f7d7b9bf341-Abstract.html"
+  },
+  "paper_b": {
+    "title": "The Rich and the Simple: On the Implicit Bias of Adam and SGD",
+    "authors": "Bhavya Vasudeva et al.",
+    "year": 2025,
+    "doi_or_url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/ec9b2a6ad5444caeff75efaa6176b3e4-Paper-Conference.pdf"
+  },
+  "conflicting_claim": "Whether adaptive optimization methods such as Adam consistently provide advantages over SGD, or whether SGD can have better generalization properties.",
+  "conflict_type": "methodological_disagreement",
+  "evidence_a": "The paper reports that adaptive methods, including Adam, AdaGrad and RMSProp, often generalize worse than SGD. In its experiments, SGD and SGD with momentum outperform adaptive methods on development or test performance, even when adaptive methods achieve similar or lower training loss.",
+  "evidence_b": "The paper shows that Adam can generalize better than SGD in certain settings involving spurious correlations. It argues that SGD's simplicity bias can cause it to rely on spurious features, while Adam can learn more robust features in those settings.",
+  "explanation": "The two papers report different generalization outcomes for adaptive optimization methods, but their findings come from different experimental settings. Wilson et al. (2017) report limitations of adaptive methods compared with SGD in their evaluated tasks. Vasudeva et al. (2025) show that Adam can generalize better in settings where SGD struggles with spurious correlations. These findings are context-dependent rather than a direct contradiction."
+}

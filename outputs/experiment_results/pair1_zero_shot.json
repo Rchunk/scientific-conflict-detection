@@ -1,0 +1,6 @@
+
+{
+  "conflicting_claim": "Whether Batch Normalization improves neural network training mainly by reducing internal covariate shift or by smoothing the optimization landscape.",
+  "conflict_type": "methodological_disagreement",
+  "explanation": "Ioffe and Szegedy (2015) introduce Batch Normalization with the idea that reducing internal covariate shift helps accelerate neural network training. In contrast, Santurkar et al. (2018) argue that the stability of layer input distributions has little to do with Batch Normalization's success. They propose that its main benefit is smoothing the optimization landscape, which makes gradients more predictable and training faster."
+}

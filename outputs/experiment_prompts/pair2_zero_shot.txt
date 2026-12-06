@@ -1,0 +1,2637 @@
+You are a scientific research assistant. Your task is to identify whether two research papers make conflicting scientific claims.
+
+I will provide two research papers. Paper A and Paper B address a related scientific question.
+
+Read the provided text carefully and return your answer in valid JSON with exactly these fields:
+
+{
+"conflicting_claim": "The specific claims that disagree",
+"conflict_type": "One of: contradictory_results, methodological_disagreement, replication_failure, definition_scope_mismatch, effect_size_disagreement, outdated_information, or no_clear_conflict",
+"explanation": "Explain the disagreement in 2–4 sentences using evidence from the provided text."
+}
+
+Rules:
+
+Do not invent evidence.
+
+Do not assume that related papers necessarily conflict.
+
+If there is no clear conflict, state "no_clear_conflict".
+
+Clearly distinguish the claims of Paper A and Paper B.
+
+Return JSON only, without additional commentary.
+
+--- PAPER A ---
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+1
+Wide Residual Networks
+Sergey Zagoruyko
+sergey.zagoruyko@enpc.fr
+Nikos Komodakis
+nikos.komodakis@enpc.fr
+Université Paris-Est, École des Ponts
+ParisTech
+Paris, France
+Abstract
+Deep residual networks were shown to be able to scale up to thousands of layers
+and still have improving performance. However, each fraction of a percent of improved
+accuracy costs nearly doubling the number of layers, and so training very deep resid-
+ual networks has a problem of diminishing feature reuse, which makes these networks
+very slow to train. To tackle these problems, in this paper we conduct a detailed exper-
+imental study on the architecture of ResNet blocks, based on which we propose a novel
+architecture where we decrease depth and increase width of residual networks. We call
+the resulting network structures wide residual networks (WRNs) and show that these are
+far superior over their commonly used thin and very deep counterparts. For example,
+we demonstrate that even a simple 16-layer-deep wide residual network outperforms in
+accuracy and efﬁciency all previous deep residual networks, including thousand-layer-
+deep networks, achieving new state-of-the-art results on CIFAR, SVHN, COCO, and
+signiﬁcant improvements on ImageNet. Our code and models are available at https:
+//github.com/szagoruyko/wide-residual-networks.
+1
+Introduction
+Convolutional neural networks have seen a gradual increase of the number of layers in the
+last few years, starting from AlexNet [16], VGG [26], Inception [30] to Residual [11] net-
+works, corresponding to improvements in many image recognition tasks. The superiority
+of deep networks has been spotted in several works in the recent years [3, 22]. However,
+training deep neural networks has several difﬁculties, including exploding/vanishing gradi-
+ents and degradation. Various techniques were suggested to enable training of deeper neural
+networks, such as well-designed initialization strategies [1, 12], better optimizers [29], skip
+connections [19, 23], knowledge transfer [4, 24] and layer-wise training [25].
+The latest residual networks [11] had a large success winning ImageNet and COCO 2015
+competition and achieving state-of-the-art in several benchmarks, including object classiﬁ-
+cation on ImageNet and CIFAR, object detection and segmentation on PASCAL VOC and
+MS COCO. Compared to Inception architectures they show better generalization, meaning
+the features can be utilized in transfer learning with better efﬁciency. Also, follow-up work
+showed that residual links speed up convergence of deep networks [31]. Recent follow-up
+work explored the order of activations in residual networks, presenting identity mappings
+in residual blocks [13] and improving training of very deep networks. Successful training
+of very deep networks was also shown to be possible through the use of highway networks
+c⃝2016. The copyright of this document resides with its authors.
+It may be distributed unchanged freely in print or electronic forms.
+arXiv:1605.07146v4  [cs.CV]  14 Jun 2017
+
+2
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+conv3x3
+conv3x3
+xl
+xl+1
+(a) basic
+conv1x1
+conv3x3
+conv1x1
+xl
+xl+1
+(b) bottleneck
+conv3x3
+conv3x3
+xl
+xl+1
+(c) basic-wide
+dropout
+xl
+xl+1
+conv3x3
+conv3x3
+(d) wide-dropout
+Figure 1: Various residual blocks used in the paper. Batch normalization and ReLU precede
+each convolution (omitted for clarity)
+[28], which is an architecture that had been proposed prior to residual networks. The essen-
+tial difference between residual and highway networks is that in the latter residual links are
+gated and weights of these gates are learned.
+Therefore, up to this point, the study of residual networks has focused mainly on the
+order of activations inside a ResNet block and the depth of residual networks. In this work
+we attempt to conduct an experimental study that goes beyond the above points. By doing
+so, our goal is to explore a much richer set of network architectures of ResNet blocks and
+thoroughly examine how several other different aspects besides the order of activations affect
+performance. As we explain below, such an exploration of architectures has led to new
+interesting ﬁndings with great practical importance concerning residual networks.
+Width vs depth in residual networks. The problem of shallow vs deep networks has
+been in discussion for a long time in machine learning [2, 18] with pointers to the circuit
+complexity theory literature showing that shallow circuits can require exponentially more
+components than deeper circuits. The authors of residual networks tried to make them as thin
+as possible in favor of increasing their depth and having less parameters, and even introduced
+a «bottleneck» block which makes ResNet blocks even thinner.
+We note, however, that the residual block with identity mapping that allows to train
+very deep networks is at the same time a weakness of residual networks. As gradient ﬂows
+through the network there is nothing to force it to go through residual block weights and it
+can avoid learning anything during training, so it is possible that there is either only a few
+blocks that learn useful representations, or many blocks share very little information with
+small contribution to the ﬁnal goal. This problem was formulated as diminishing feature
+reuse in [28]. The authors of [14] tried to address this problem with the idea of randomly
+disabling residual blocks during training. This method can be viewed as a special case of
+dropout [27], where each residual block has an identity scalar weight on which dropout is
+applied. The effectiveness of this approach proves the hypothesis above.
+Motivated by the above observation, our work builds on top of [13] and tries to answer
+the question of how wide deep residual networks should be and address the problem of train-
+ing. In this context, we show that the widening of ResNet blocks (if done properly) provides
+a much more effective way of improving performance of residual networks compared to in-
+creasing their depth. In particular, we present wider deep residual networks that signiﬁcantly
+improve over [13], having 50 times less layers and being more than 2 times faster. We call
+the resulting network architectures wide residual networks. For instance, our wide 16-layer
+deep network has the same accuracy as a 1000-layer thin deep network and a comparable
+number of parameters, although being several times faster to train. This type of experiments
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+3
+thus seem to indicate that the main power of deep residual networks is in residual blocks, and
+that the effect of depth is supplementary. We note that one can train even better wide resid-
+ual networks that have twice as many parameters (and more), which suggests that to further
+improve performance by increasing depth of thin networks one needs to add thousands of
+layers in this case.
+Use of dropout in ResNet blocks. Dropout was ﬁrst introduced in [27] and then was
+adopted by many successful architectures as [16, 26] etc. It was mostly applied on top layers
+that had a large number of parameters to prevent feature coadaptation and overﬁtting. It was
+then mainly substituted by batch normalization [15] which was introduced as a technique to
+reduce internal covariate shift in neural network activations by normalizing them to have spe-
+ciﬁc distribution. It also works as a regularizer and the authors experimentally showed that a
+network with batch normalization achieves better accuracy than a network with dropout. In
+our case, as widening of residual blocks results in an increase of the number of parameters,
+we studied the effect of dropout to regularize training and prevent overﬁtting. Previously,
+dropout in residual networks was studied in [13] with dropout being inserted in the identity
+part of the block, and the authors showed negative effects of that. Instead, we argue here
+that dropout should be inserted between convolutional layers. Experimental results on wide
+residual networks show that this leads to consistent gains, yielding even new state-of-the-
+art results (e.g., 16-layer-deep wide residual network with dropout achieves 1.64% error on
+SVHN).
+In summary, the contributions of this work are as follows:
+• We present a detailed experimental study of residual network architectures that thor-
+oughly examines several important aspects of ResNet block structure.
+• We propose a novel widened architecture for ResNet blocks that allows for residual
+networks with signiﬁcantly improved performance.
+• We propose a new way of utilizing dropout within deep residual networks so as to
+properly regularize them and prevent overﬁtting during training.
+• Last, we show that our proposed ResNet architectures achieve state-of-the-art results
+on several datasets dramatically improving accuracy and speed of residual networks.
+2
+Wide residual networks
+Residual block with identity mapping can be represented by the following formula:
+xl+1 = xl +F(xl,Wl)
+(1)
+where xl+1 and xl are input and output of the l-th unit in the network, F is a residual func-
+tion and Wl are parameters of the block. Residual network consists of sequentially stacked
+residual blocks.
+In [13] residual networks consisted of two type of blocks:
+• basic - with two consecutive 3 × 3 convolutions with batch normalization and ReLU
+preceding convolution: conv3×3-conv3×3 Fig.1(a)
+• bottleneck - with one 3 × 3 convolution surrounded by dimensionality reducing and
+expanding 1×1 convolution layers: conv1×1-conv3×3-conv1×1 Fig.1(b)
+
+4
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+group name
+output size
+block type = B(3,3)
+conv1
+32×32
+[3×3, 16]
+conv2
+32×32
+
+3×3, 16×k
+3×3, 16×k
+
+×N
+conv3
+16×16
+
+3×3, 32×k
+3×3, 32×k
+
+×N
+conv4
+8×8
+
+3×3, 64×k
+3×3, 64×k
+
+×N
+avg-pool
+1×1
+[8×8]
+Table 1: Structure of wide residual networks. Network width is determined by factor k.
+Original architecture [13] is equivalent to k = 1. Groups of convolutions are shown in brack-
+ets where N is a number of blocks in group, downsampling performed by the ﬁrst layers
+in groups conv3 and conv4. Final classiﬁcation layer is omitted for clearance. In the
+particular example shown, the network uses a ResNet block of type B(3,3).
+Compared to the original architecture [11] in [13] the order of batch normalization, ac-
+tivation and convolution in residual block was changed from conv-BN-ReLU to BN-ReLU-
+conv. As the latter was shown to train faster and achieve better results we don’t consider
+the original version. Furthermore, so-called «bottleneck» blocks were initially used to make
+blocks less computationally expensive to increase the number of layers. As we want to study
+the effect of widening and «bottleneck» is used to make networks thinner we don’t consider
+it too, focusing instead on «basic» residual architecture.
+There are essentially three simple ways to increase representational power of residual
+blocks:
+• to add more convolutional layers per block
+• to widen the convolutional layers by adding more feature planes
+• to increase ﬁlter sizes in convolutional layers
+As small ﬁlters were shown to be very effective in several works including [26, 31] we do
+not consider using ﬁlters larger than 3×3. Let us also introduce two factors, deepening factor
+l and widening factor k, where l is the number of convolutions in a block and k multiplies
+the number of features in convolutional layers, thus the baseline «basic» block corresponds
+to l = 2, k = 1. Figures 1(a) and 1(c) show schematic examples of «basic» and «basic-wide»
+blocks respectively.
+The general structure of our residual networks is illustrated in table 1: it consists of an
+initial convolutional layer conv1 that is followed by 3 groups (each of size N) of residual
+blocks conv2, conv3 and conv4, followed by average pooling and ﬁnal classiﬁcation
+layer. The size of conv1 is ﬁxed in all of our experiments, while the introduced widen-
+ing factor k scales the width of the residual blocks in the three groups conv2-4 (e.g., the
+original «basic» architecture is equivalent to k = 1). We want to study the effect of represen-
+tational power of residual block and, to that end, we perform and test several modiﬁcations
+to the «basic» architecture, which are detailed in the following subsections.
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+5
+2.1
+Type of convolutions in residual block
+Let B(M) denote residual block structure, where M is a list with the kernel sizes of the
+convolutional layers in a block. For example, B(3,1) denotes a residual block with 3×3 and
+1 × 1 convolutional layers (we always assume square spatial kernels). Note that, as we do
+not consider «bottleneck» blocks as explained earlier, the number of feature planes is always
+kept the same across the block. We would like to answer the question of how important each
+of the 3 × 3 convolutional layers of the «basic» residual architecture is and if they can be
+substituted by a less computationally expensive 1 × 1 layer or even a combination of 1 × 1
+and 3 × 3 convolutional layers, e.g., B(1,3) or B(1,3). This can increase or decrease the
+representational power of the block. We thus experiment with the following combinations
+(note that the last combination, i.e., B(3,1,1) is similar to effective Network-in-Network
+[20] architecture):
+1. B(3,3) - original «basic» block
+2. B(3,1,3) - with one extra 1×1 layer
+3. B(1,3,1) - with the same dimensionality of all convolutions, «straightened» bottleneck
+4. B(1,3) - the network has alternating 1×1 - 3×3 convolutions everywhere
+5. B(3,1) - similar idea to the previous block
+6. B(3,1,1) - Network-in-Network style block
+2.2
+Number of convolutional layers per residual block
+We also experiment with the block deepening factor l to see how it affects performance. The
+comparison has to be done among networks with the same number of parameters, so in this
+case we need to build networks with different l and d (where d denotes the total number of
+blocks) while ensuring that network complexity is kept roughly constant. This means, for
+instance, that d should decrease whenever l increases.
+2.3
+Width of residual blocks
+In addition to the above modiﬁcations, we experiment with the widening factor k of a block.
+While the number of parameters increases linearly with l (the deepening factor) and d
+(the number of ResNet blocks), number of parameters and computational complexity are
+quadratic in k. However, it is more computationally effective to widen the layers than have
+thousands of small kernels as GPU is much more efﬁcient in parallel computations on large
+tensors, so we are interested in an optimal d to k ratio.
+One argument for wider residual networks would be that almost all architectures before
+residual networks, including the most successful Inception [30] and VGG [26], were much
+wider compared to [13]. For example, residual networks WRN-22-8 and WRN-16-10 (see
+next paragraph for explanation of this notation) are very similar in width, depth and number
+of parameters to VGG architectures.
+We further refer to original residual networks with k = 1 as «thin» and to networks with
+k > 1 as «wide». In the rest of the paper we use the following notation: WRN-n-k denotes
+a residual network that has a total number of convolutional layers n and a widening factor k
+(for example, network with 40 layers and k = 2 times wider than original would be denoted
+as WRN-40-2). Also, when applicable we append block type, e.g. WRN-40-2-B(3,3).
+
+6
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+block type
+depth
+# params
+time,s
+CIFAR-10
+B(1,3,1)
+40
+1.4M
+85.8
+6.06
+B(3,1)
+40
+1.2M
+67.5
+5.78
+B(1,3)
+40
+1.3M
+72.2
+6.42
+B(3,1,1)
+40
+1.3M
+82.2
+5.86
+B(3,3)
+28
+1.5M
+67.5
+5.73
+B(3,1,3)
+22
+1.1M
+59.9
+5.78
+Table 2: Test error (%, median over 5 runs) on CIFAR-10
+of residual networks with k = 2 and different block types.
+Time column measures one training epoch.
+l
+CIFAR-10
+1
+6.69
+2
+5.43
+3
+5.65
+4
+5.93
+Table 3: Test error (%, me-
+dian over 5 runs) on CIFAR-
+10 of WRN-40-2 (2.2M)
+with various l.
+2.4
+Dropout in residual blocks
+As widening increases the number of parameters we would like to study ways of regular-
+ization. Residual networks already have batch normalization that provides a regularization
+effect, however it requires heavy data augmentation, which we would like to avoid, and it’s
+not always possible. We add a dropout layer into each residual block between convolutions
+as shown in ﬁg. 1(d) and after ReLU to perturb batch normalization in the next residual
+block and prevent it from overﬁtting. In very deep residual networks that should help deal
+with diminishing feature reuse problem enforcing learning in different residual blocks.
+3
+Experimental results
+For experiments we chose well-known CIFAR-10, CIFAR-100, SVHN and ImageNet image
+classiﬁcation datasets. CIFAR-10 and CIFAR-100 datasets [17] consist of 32 × 32 color
+images drawn from 10 and 100 classes split into 50,000 train and 10,000 test images. For data
+augmentation we do horizontal ﬂips and take random crops from image padded by 4 pixels on
+each side, ﬁlling missing pixels with reﬂections of original image. We don’t use heavy data
+augmentation as proposed in [9]. SVHN is a dataset of Google’s Street View House Numbers
+images and contains about 600,000 digit images, coming from a signiﬁcantly harder real
+world problem. For experiments on SVHN we don’t do any image preprocessing, except
+dividing images by 255 to provide them in [0,1] range as input. All of our experiments
+except ImageNet are based on [13] architecture with pre-activation residual blocks and we
+use it as baseline. For ImageNet, we ﬁnd that using pre-activation in networks with less
+than 100 layers does not make any signiﬁcant difference and so we decide to use the original
+ResNet architecture in this case. Unless mentioned otherwise, for CIFAR we follow the
+image preprocessing of [8] with ZCA whitening. However, for some CIFAR experiments
+we instead use simple mean/std normalization such that we can directly compare with [13]
+and other ResNet related works that make use of this type of preprocessing.
+In the following we describe our ﬁndings w.r.t. the different ResNet block architectures
+and also analyze the performance of our proposed wide residual networks. We note that for
+all experiments related to «type of convolutions in a block» and «number of convolutions
+per block» we use k = 2 and reduced depth compared to [13] in order to speed up training.
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+7
+Type of convolutions in a block
+We start by reporting results using trained networks with different block types B (reported
+results are on CIFAR-10). We used WRN-40-2 for blocks B(1,3,1), B(3,1), B(1,3) and
+B(3,1,1) as these blocks have only one 3×3 convolution. To keep the number of parameters
+comparable we trained other networks with less layers: WRN-28-2-B(3,3) and WRN-22-2-
+B(3,1,3). We provide the results including test accuracy in median over 5 runs and time per
+training epoch in the table 2. Block B(3,3) turned out to be the best by a little margin, and
+B(3,1) with B(3,1,3) are very close to B(3,3) in accuracy having less parameters and less
+layers. B(3,1,3) is faster than others by a small margin.
+Based on the above, blocks with comparable number of parameters turned out to give
+more or less the same results. Due to this fact, we hereafter restrict our attention to only
+WRNs with 3×3 convolutions so as to be also consistent with other methods.
+Number of convolutions per block
+We next proceed with the experiments related to varying the deepening factor l (which rep-
+resents the number of convolutional layers per block). We show indicative results in table 3,
+where in this case we took WRN-40-2 with 3×3 convolutions and trained several networks
+with different deepening factor l ∈[1,2,3,4], same number of parameters (2.2×106) and
+same number of convolutional layers.
+As can be noticed, B(3,3) turned out to be the best, whereas B(3,3,3) and B(3,3,3,3)
+had the worst performance. We speculate that this is probably due to the increased difﬁculty
+in optimization as a result of the decreased number of residual connections in the last two
+cases. Furthermore, B(3) turned out to be quite worse. The conclusion is that B(3,3) is
+optimal in terms of number of convolutions per block. For this reason, in the remaining
+experiments we only consider wide residual networks with a block of type B(3,3).
+Width of residual blocks
+As we try to increase widening parameter k we have to decrease total number of layers. To
+ﬁnd an optimal ratio we experimented with k from 2 to 12 and depth from 16 to 40. The
+results are presented in table 4. As can be seen, all networks with 40, 22 and 16 layers see
+consistent gains when width is increased by 1 to 12 times. On the other hand, when keeping
+the same ﬁxed widening factor k = 8 or k = 10 and varying depth from 16 to 28 there is a
+consistent improvement, however when we further increase depth to 40 accuracy decreases
+(e.g., WRN-40-8 loses in accuracy to WRN-22-8).
+We show additional results in table 5 where we compare thin and wide residual networks.
+As can be observed, wide WRN-40-4 compares favorably to thin ResNet-1001 as it achieves
+better accuracy on both CIFAR-10 and CIFAR-100. Yet, it is interesting that these networks
+have comparable number of parameters, 8.9×106 and 10.2×106, suggesting that depth does
+not add regularization effects compared to width at this level. As we show further in bench-
+marks, WRN-40-4 is 8 times faster to train, so evidently depth to width ratio in the original
+thin residual networks is far from optimal.
+Also, wide WRN-28-10 outperforms thin ResNet-1001 by 0.92% (with the same mini-
+batch size during training) on CIFAR-10 and 3.46% on CIFAR-100, having 36 times less
+layers (see table 5). We note that the result of 4.64% with ResNet-1001 was obtained with
+batch size 64, whereas we use a batch size 128 in all of our experiments (i.e., all other results
+
+8
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+depth
+k
+# params
+CIFAR-10
+CIFAR-100
+40
+1
+0.6M
+6.85
+30.89
+40
+2
+2.2M
+5.33
+26.04
+40
+4
+8.9M
+4.97
+22.89
+40
+8
+35.7M
+4.66
+-
+28
+10
+36.5M
+4.17
+20.50
+28
+12
+52.5M
+4.33
+20.43
+22
+8
+17.2M
+4.38
+21.22
+22
+10
+26.8M
+4.44
+20.75
+16
+8
+11.0M
+4.81
+22.07
+16
+10
+17.1M
+4.56
+21.59
+Table 4: Test error (%) of various wide networks on CIFAR-10 and CIFAR-100 (ZCA pre-
+processing).
+reported in table 5 are with batch size 128). Training curves for these networks are presented
+in Figure 2.
+Despite previous arguments that depth gives regularization effects and width causes net-
+work to overﬁt, we successfully train networks with several times more parameters than
+ResNet-1001. For instance, wide WRN-28-10 (table 5) and wide WRN-40-10 (table 9) have
+respectively 3.6 and 5 times more parameters than ResNet-1001 and both outperform it by a
+signiﬁcant margin.
+depth-k
+# params
+CIFAR-10
+CIFAR-100
+NIN [20]
+8.81
+35.67
+DSN [19]
+8.22
+34.57
+FitNet [24]
+8.39
+35.04
+Highway [28]
+7.72
+32.39
+ELU [5]
+6.55
+24.28
+original-ResNet[11]
+110
+1.7M
+6.43
+25.16
+1202
+10.2M
+7.93
+27.82
+stoc-depth[14]
+110
+1.7M
+5.23
+24.58
+1202
+10.2M
+4.91
+-
+pre-act-ResNet[13]
+110
+1.7M
+6.37
+-
+164
+1.7M
+5.46
+24.33
+1001
+10.2M
+4.92(4.64)
+22.71
+WRN (ours)
+40-4
+8.9M
+4.53
+21.18
+16-8
+11.0M
+4.27
+20.43
+28-10
+36.5M
+4.00
+19.25
+Table 5: Test error of different methods on CIFAR-10 and CIFAR-100 with moderate data
+augmentation (ﬂip/translation) and mean/std normalzation. We don’t use dropout for these
+results. In the second column k is a widening factor. Results for [13] are shown with mini-
+batch size 128 (as ours), and 64 in parenthesis. Our results were obtained by computing
+median over 5 runs.
+In general, we observed that CIFAR mean/std preprocessing allows training wider and
+deeper networks with better accuracy, and achieved 18.3% on CIFAR-100 using WRN-40-
+10 with 56×106 parameters (table 9), giving a total improvement of 4.4% over ResNet-1001
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+9
+0
+50
+100
+150
+200
+0
+5
+10
+15
+20
+train error (%)
+0
+5
+10
+15
+20
+test error (%)
+0
+5
+10
+15
+20
+test error (%)
+CIFAR-10
+ResNet-164(error 5.46%)
+WRN-28-10(error 4.00%)
+0
+50
+100
+150
+200
+0
+10
+20
+30
+40
+50
+train error (%)
+0
+10
+20
+30
+40
+50
+test error (%)
+0
+10
+20
+30
+40
+50
+test error (%)
+CIFAR-100
+ResNet-164(error 24.33%)
+WRN-28-10(error 19.25%)
+Figure 2: Training curves for thin and wide residual networks on CIFAR-10 and CIFAR-100.
+Solid lines denote test error (y-axis on the right), dashed lines denote training loss (y-axis on
+the left).
+and establishing a new state-of-the-art result on this dataset.
+To summarize:
+• widening consistently improves performance across residual networks of different
+depth;
+• increasing both depth and width helps until the number of parameters becomes too
+high and stronger regularization is needed;
+• there doesn’t seem to be a regularization effect from very high depth in residual net-
+works as wide networks with the same number of parameters as thin ones can learn
+same or better representations. Furthermore, wide networks can successfully learn
+with a 2 or more times larger number of parameters than thin ones, which would re-
+quire doubling the depth of thin networks, making them infeasibly expensive to train.
+Dropout in residual blocks
+We trained networks with dropout inserted into residual block between convolutions on all
+datasets. We used cross-validation to determine dropout probability values, 0.3 on CIFAR
+and 0.4 on SVHN. Also, we didn’t have to increase number of training epochs compared to
+baseline networks without dropout.
+Dropout decreases test error on CIFAR-10 and CIFAR-100 by 0.11% and 0.4% corren-
+spondingly (over median of 5 runs and mean/std preprocessing) with WRN-28-10, and gives
+improvements with other ResNets as well (table 6). To our knowledge, that was the ﬁrst
+result to approach 20% error on CIFAR-100, even outperforming methods with heavy data
+augmentation. There is only a slight drop in accuracy with WRN-16-4 on CIFAR-10 which
+we speculate is due to the relatively small number of parameters.
+We notice a disturbing effect in residual network training after the ﬁrst learning rate drop
+when both loss and validation error suddenly start to go up and oscillate on high values until
+the next learning rate drop. We found out that it is caused by weight decay, however making
+it lower leads to a signiﬁcant drop in accuracy. Interestingly, dropout partially removes this
+effect in most cases, see ﬁgures 2, 3.
+The effect of dropout becomes more evident on SVHN. This is probably due to the fact
+that we don’t do any data augmentation and batch normalization overﬁts, so dropout adds
+
+10
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+depth
+k
+dropout
+CIFAR-10
+CIFAR-100
+SVHN
+16
+4
+5.02
+24.03
+1.85
+16
+4
+✓
+5.24
+23.91
+1.64
+28
+10
+4.00
+19.25
+-
+28
+10
+✓
+3.89
+18.85
+-
+52
+1
+6.43
+29.89
+2.08
+52
+1
+✓
+6.28
+29.78
+1.70
+Table 6: Effect of dropout in residual block. (mean/std preprocessing, CIFAR numbers are
+based on median of 5 runs)
+0
+20
+40
+60
+80
+100
+120
+140
+160
+101
+102
+training loss
+0
+1
+2
+3
+4
+5
+test error (%)
+0
+1
+2
+3
+4
+5
+test error (%)
+SVHN
+ResNet-50(error 2.07%)
+WRN-16-4(error 1.85%)
+0
+20
+40
+60
+80
+100
+120
+140
+160
+101
+102
+training loss
+0
+1
+2
+3
+4
+5
+test error (%)
+0
+1
+2
+3
+4
+5
+test error (%)
+SVHN
+WRN-16-4(error 1.85%)
+WRN-16-4-dropout(error 1.64%)
+Figure 3: Training curves for SVHN. On the left: thin and wide networks, on the right: effect
+of dropout. Solid lines denote test error (y-axis on the right), dashed lines denote training
+loss (y-axis on the left).
+a regularization effect. Evidence for this can be found on training curves in ﬁgure 3 where
+the loss without dropout drops to very low values. The results are presented in table 6. We
+observe signiﬁcant improvements from using dropout on both thin and wide networks. Thin
+50-layer deep network even outperforms thin 152-layer deep network with stochastic depth
+[14]. We additionally trained WRN-16-8 with dropout on SVHN (table 9), which achieves
+1.54% on SVHN - the best published result to our knowledge. Without dropout it achieves
+1.81%.
+Overall, despite the arguments of combining with batch normalization, dropout shows
+itself as an effective techique of regularization of thin and wide networks. It can be used to
+further improve results from widening, while also being complementary to it.
+ImageNet and COCO experiments
+For ImageNet we ﬁrst experiment with non-bottleneck ResNet-18 and ResNet-34, trying to
+gradually increase their width from 1.0 to 3.0. The results are shown in table 7. Increas-
+ing width gradually increases accuracy of both networks, and networks with a comparable
+number of parameters achieve similar results, despite having different depth. Althouth these
+networks have a large number of parameters, they are outperfomed by bottleneck networks,
+which is probably either due to that bottleneck architecture is simply better suited for Ima-
+geNet classiﬁcation task, or due to that this more complex task needs a deeper network. To
+test this, we took the ResNet-50, and tried to make it wider by increasing inner 3 × 3 layer
+width. With widening factor of 2.0 the resulting WRN-50-2-bottleneck outperforms ResNet-
+152 having 3 times less layers, and being signiﬁcantly faster. WRN-50-2-bottleneck is only
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+11
+slightly worse and almost 2× faster than the best-performing pre-activation ResNet-200, al-
+thouth having slightly more parameters (table 8). In general, we ﬁnd that, unlike CIFAR,
+ImageNet networks need more width at the same depth to achieve the same accuracy. It is
+however clear that it is unnecessary to have residual networks with more than 50 layers due
+to computational reasons.
+We didn’t try to train bigger bottleneck networks as 8-GPU machines are needed for that.
+width
+1.0
+1.5
+2.0
+3.0
+WRN-18
+top1,top5
+30.4, 10.93
+27.06, 9.0
+25.58, 8.06
+24.06, 7.33
+#parameters
+11.7M
+25.9M
+45.6M
+101.8M
+WRN-34
+top1,top5
+26.77, 8.67
+24.5, 7.58
+23.39, 7.00
+#parameters
+21.8M
+48.6M
+86.0M
+Table 7: ILSVRC-2012 validation error (single crop) of non-bottleneck ResNets for vari-
+ous widening factors. Networks with a comparable number of parameters achieve similar
+accuracy, despite having 2 times less layers.
+Model
+top-1 err, %
+top-5 err, %
+#params
+time/batch 16
+ResNet-50
+24.01
+7.02
+25.6M
+49
+ResNet-101
+22.44
+6.21
+44.5M
+82
+ResNet-152
+22.16
+6.16
+60.2M
+115
+WRN-50-2-bottleneck
+21.9
+6.03
+68.9M
+93
+pre-ResNet-200
+21.66
+5.79
+64.7M
+154
+Table 8: ILSVRC-2012 validation error (single crop) of bottleneck ResNets. Faster WRN-
+50-2-bottleneck outperforms ResNet-152 having 3 times less layers, and stands close to pre-
+ResNet-200.
+We also used WRN-34-2 to participate in COCO 2016 object detection challenge, using
+a combination of MultiPathNet [32] and LocNet [7]. Despite having only 34 layers, this
+model achieves state-of-the-art single model performance, outperforming even ResNet-152
+and Inception-v4-based models.
+Finally, in table 9 we summarize our best WRN results over various commonly used
+datasets.
+Dataset
+model
+dropout
+test perf.
+CIFAR-10
+WRN-40-10
+✓
+3.8%
+CIFAR-100
+WRN-40-10
+✓
+18.3%
+SVHN
+WRN-16-8
+✓
+1.54%
+ImageNet (single crop)
+WRN-50-2-bottleneck
+21.9% top-1, 5.79% top-5
+COCO test-std
+WRN-34-2
+35.2 mAP
+Table 9: Best WRN performance over various datasets, single run results. COCO model is
+based on WRN-34-2 (wider basicblock), uses VGG-16-based AttractioNet proposals, and
+has a LocNet-style localization part. To our knowledge, these are the best published results
+for CIFAR-10, CIFAR-100, SVHN, and COCO (using non-ensemble models).
+Computational efﬁciency
+Thin and deep residual networks with small kernels are against the nature of GPU com-
+putations because of their sequential structure. Increasing width helps effectively balance
+
+12
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+computations in much more optimal way, so that wide networks are many times more ef-
+ﬁcient than thin ones as our benchmarks show. We use cudnn v5 and Titan X to measure
+forward+backward update times with minibatch size 32 for several networks, the results are
+in the ﬁgure 4. We show that our best CIFAR wide WRN-28-10 is 1.6 times faster than thin
+ResNet-1001. Furthermore, wide WRN-40-4, which has approximately the same accuracy
+as ResNet-1001, is 8 times faster.
+164
+1004
+85
+512
+thin
+40-4 16-10 28-100
+100
+200
+300
+400
+500
+68
+164
+312
+time (ms)
+wide
+5.46%
+4.64%
+4.66%
+4.56%
+4.38%
+Figure 4: Time of forward+backward update per minibatch of size 32 for wide and thin
+networks(x-axis denotes network depth and widening factor). Numbers beside bars indicate
+test error on CIFAR-10, on top - time (ms). Test time is a proportional fraction of these
+benchmarks. Note, for instance, that wide WRN-40-4 is 8 times faster than thin ResNet-
+1001 while having approximately the same accuracy.
+Implementation details
+In all our experiments we use SGD with Nesterov momentum and cross-entropy loss. The
+initial learning rate is set to 0.1, weight decay to 0.0005, dampening to 0, momentum to 0.9
+and minibatch size to 128. On CIFAR learning rate dropped by 0.2 at 60, 120 and 160 epochs
+and we train for total 200 epochs. On SVHN initial learning rate is set to 0.01 and we drop
+it at 80 and 120 epochs by 0.1, training for total 160 epochs. Our implementation is based
+on Torch [6]. We use [21] to reduce memory footprints of all our networks. For ImageNet
+experiments we used fb.resnet.torch implementation [10]. Our code and models are
+available at https://github.com/szagoruyko/wide-residual-networks.
+4
+Conclusions
+We presented a study on the width of residual networks as well as on the use of dropout
+in residual architectures. Based on this study, we proposed a wide residual network archi-
+tecture that provides state-of-the-art results on several commonly used benchmark datasets
+(including CIFAR-10, CIFAR-100, SVHN and COCO), as well as signiﬁcant improvements
+on ImageNet. We demonstrate that wide networks with only 16 layers can signiﬁcantly out-
+perform 1000-layer deep networks on CIFAR, as well as that 50-layer outperform 152-layer
+on ImageNet, thus showing that the main power of residual networks is in residual blocks,
+and not in extreme depth as claimed earlier. Also, wide residual networks are several times
+faster to train. We think that these intriguing ﬁndings will help further advances in research
+in deep neural networks.
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+13
+5
+Acknowledgements
+We thank startup company VisionLabs and Eugenio Culurciello for giving us access to their
+clusters, without them ImageNet experiments wouldn’t be possible. We also thank Adam
+Lerer and Sam Gross for helpful discussions. Work supported by EC project FP7-ICT-
+611145 ROBOSPECT.
+References
+[1] Yoshua Bengio and Xavier Glorot. Understanding the difﬁculty of training deep feed-
+forward neural networks. In Proceedings of AISTATS 2010, volume 9, pages 249–256,
+May 2010.
+[2] Yoshua Bengio and Yann LeCun. Scaling learning algorithms towards AI. In Léon
+Bottou, Olivier Chapelle, D. DeCoste, and J. Weston, editors, Large Scale Kernel Ma-
+chines. MIT Press, 2007.
+[3] Monica Bianchini and Franco Scarselli. On the complexity of shallow and deep neu-
+ral network classiﬁers. In 22th European Symposium on Artiﬁcial Neural Networks,
+ESANN 2014, Bruges, Belgium, April 23-25, 2014, 2014.
+[4] T. Chen, I. Goodfellow, and J. Shlens. Net2net: Accelerating learning via knowledge
+transfer. In International Conference on Learning Representation, 2016.
+[5] Djork-Arné Clevert, Thomas Unterthiner, and Sepp Hochreiter. Fast and accurate deep
+network learning by exponential linear units (elus). CoRR, abs/1511.07289, 2015.
+[6] R. Collobert, K. Kavukcuoglu, and C. Farabet. Torch7: A matlab-like environment for
+machine learning. In BigLearn, NIPS Workshop, 2011.
+[7] Spyros Gidaris and Nikos Komodakis. Locnet: Improving localization accuracy for
+object detection. In Computer Vision and Pattern Recognition (CVPR), 2016 IEEE
+Conference on, 2016.
+[8] Ian J. Goodfellow, David Warde-Farley, Mehdi Mirza, Aaron Courville, and Yoshua
+Bengio. Maxout networks. In Sanjoy Dasgupta and David McAllester, editors, Pro-
+ceedings of the 30th International Conference on Machine Learning (ICML’13), pages
+1319–1327, 2013.
+[9] Benjamin Graham. Fractional max-pooling. arXiv:1412.6071, 2014.
+[10] Sam Gross and Michael Wilber. Training and investigating residual nets, 2016. URL
+https://github.com/facebook/fb.resnet.torch.
+[11] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for
+image recognition. CoRR, abs/1512.03385, 2015.
+[12] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun.
+Delving deep into
+rectiﬁers: Surpassing human-level performance on imagenet classiﬁcation.
+CoRR,
+abs/1502.01852, 2015.
+
+14
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+[13] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Identity mappings in deep
+residual networks. CoRR, abs/1603.05027, 2016.
+[14] Gao Huang, Yu Sun, Zhuang Liu, Daniel Sedra, and Kilian Q. Weinberger.
+Deep
+networks with stochastic depth. CoRR, abs/1603.09382, 2016.
+[15] Sergey Ioffe and Christian Szegedy. Batch normalization: Accelerating deep network
+training by reducing internal covariate shift. In David Blei and Francis Bach, editors,
+Proceedings of the 32nd International Conference on Machine Learning (ICML-15),
+pages 448–456. JMLR Workshop and Conference Proceedings, 2015.
+[16] A. Krizhevsky, I. Sutskever, and G. Hinton. Imagenet classiﬁcation with deep convo-
+lutional neural networks. In NIPS, 2012.
+[17] Alex Krizhevsky, Vinod Nair, and Geoffrey Hinton.
+Cifar-10 (canadian institute
+for advanced research). 2012. URL http://www.cs.toronto.edu/~kriz/
+cifar.html.
+[18] Hugo Larochelle, Dumitru Erhan, Aaron Courville, James Bergstra, and Yoshua Ben-
+gio. An empirical evaluation of deep architectures on problems with many factors of
+variation. In Zoubin Ghahramani, editor, Proceedings of the 24th International Con-
+ference on Machine Learning (ICML’07), pages 473–480. ACM, 2007.
+[19] C.-Y. Lee, S. Xie, P. Gallagher, Z. Zhang, and Z. Tu. Deeply-Supervised Nets. 2014.
+[20] Min Lin, Qiang Chen, and Shuicheng Yan. Network in network. CoRR, abs/1312.4400,
+2013.
+[21] Francisco Massa. Optnet - reducing memory usage in torch neural networks, 2016.
+URL https://github.com/fmassa/optimize-net.
+[22] Guido F. Montúfar, Razvan Pascanu, KyungHyun Cho, and Yoshua Bengio. On the
+number of linear regions of deep neural networks. In Advances in Neural Information
+Processing Systems 27: Annual Conference on Neural Information Processing Systems
+2014, December 8-13 2014, Montreal, Quebec, Canada, pages 2924–2932, 2014.
+[23] Tapani Raiko, Harri Valpola, and Yann Lecun. Deep learning made easier by linear
+transformations in perceptrons. In Neil D. Lawrence and Mark A. Girolami, editors,
+Proceedings of the Fifteenth International Conference on Artiﬁcial Intelligence and
+Statistics (AISTATS-12), volume 22, pages 924–932, 2012.
+[24] Adriana Romero, Nicolas Ballas, Samira Ebrahimi Kahou, Antoine Chassang, Carlo
+Gatta, and Yoshua Bengio. FitNets: Hints for thin deep nets. Technical Report Arxiv
+report 1412.6550, arXiv, 2014.
+[25] J. Schmidhuber. Learning complex, extended sequences using the principle of history
+compression. Neural Computation, 4(2):234–242, 1992.
+[26] K. Simonyan and A. Zisserman.
+Very deep convolutional networks for large-scale
+image recognition. In ICLR, 2015.
+[27] N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, and R. Salakhutdinov. Dropout:
+A simple way to prevent neural networks from overﬁtting. JMLR, 2014.
+
+SERGEY ZAGORUYKO AND NIKOS KOMODAKIS: WIDE RESIDUAL NETWORKS
+15
+[28] Rupesh Kumar Srivastava, Klaus Greff, and Jürgen Schmidhuber. Highway networks.
+CoRR, abs/1505.00387, 2015.
+[29] Ilya Sutskever, James Martens, George E. Dahl, and Geoffrey E. Hinton. On the im-
+portance of initialization and momentum in deep learning. In Sanjoy Dasgupta and
+David Mcallester, editors, Proceedings of the 30th International Conference on Ma-
+chine Learning (ICML-13), volume 28, pages 1139–1147. JMLR Workshop and Con-
+ference Proceedings, May 2013.
+[30] C. Szegedy, W. Liu, Y. Jia, P. Sermanet, S. Reed, D. Anguelov, D. Erhan, V. Vanhoucke,
+and A. Rabinovich. Going deeper with convolutions. In CVPR, 2015.
+[31] Christian Szegedy, Sergey Ioffe, and Vincent Vanhoucke.
+Inception-v4, inception-
+resnet and the impact of residual connections on learning. abs/1602.07261, 2016.
+[32] S. Zagoruyko, A. Lerer, T.-Y. Lin, P. O. Pinheiro, S. Gross, S. Chintala, and P. Dollár.
+A multipath network for object detection. In BMVC, 2016.
+
+
+
+--- PAPER B ---
+
+Understanding the Disharmony between Dropout and Batch Normalization by
+Variance Shift
+Xiang Li∗1,2, Shuo Chen1, Xiaolin Hu†3 and Jian Yang‡1
+1PCALab, Nanjing University of Science and Technology
+2Momenta
+3Tsinghua University
+Abstract
+This paper ﬁrst answers the question “why do the two
+most powerful techniques Dropout and Batch Normaliza-
+tion (BN) often lead to a worse performance when they are
+combined together in many modern neural networks, but
+cooperate well sometimes as in Wide ResNet (WRN)?” in
+both theoretical and empirical aspects. Theoretically, we
+ﬁnd that Dropout shifts the variance of a speciﬁc neural
+unit when we transfer the state of that network from train-
+ing to test. However, BN maintains its statistical variance,
+which is accumulated from the entire learning procedure, in
+the test phase. The inconsistency of variances in Dropout
+and BN (we name this scheme “variance shift”) causes the
+unstable numerical behavior in inference that leads to er-
+roneous predictions ﬁnally. Meanwhile, the large feature
+dimension in WRN further reduces the “variance shift” to
+bring beneﬁts to the overall performance. Thorough experi-
+ments on representative modern convolutional networks like
+DenseNet, ResNet, ResNeXt and Wide ResNet conﬁrm our
+ﬁndings. According to the uncovered mechanism, we get
+better understandings in the combination of these two tech-
+niques and summarize guidelines for better practices.
+1. Introduction
+Srivastava et al. [28] brought Dropout as a simple way to
+prevent neural networks from overﬁtting. It has been proved
+to be signiﬁcantly effective over a large range of machine
+learning areas, such as image classiﬁcation [26, 2], speech
+∗Xiang Li, Shuo Chen and Jian Yang are with PCA Lab, Key Lab of
+Intelligent Perception and Systems for High-Dimensional Information of
+Ministry of Education, and Jiangsu Key Lab of Image and Video Under-
+standing for Social Security, School of Computer Science and Engineering,
+Nanjing University of Science and Technology, China. Xiang Li is also a
+visiting scholar at Momenta. Email: xiang.li.implus@njust.edu.cn
+†Xiaolin Hu is with the Tsinghua National Laboratory for Information
+Science and Technology (TNList) Department of Computer Science and
+Technology, Tsinghua University, China.
+‡Corresponding author.
+𝑋= 𝑥
+෠𝑋=
+𝑋−𝐸𝑀𝑜𝑣𝑖𝑛𝑔(𝑋)
+𝑉𝑎𝑟𝑀𝑜𝑣𝑖𝑛𝑔𝑋+𝜀
+𝑋
+𝑉𝑎𝑟𝑇𝑟𝑎𝑖𝑛𝑋=
+1
+𝑝
+𝑉𝑎𝑟𝑇𝑒𝑠𝑡
+𝑋= 1
+𝑉𝑎𝑟𝑀𝑜𝑣𝑖𝑛𝑔𝑋= 𝐸(1
+𝑝)
+𝑉𝑎𝑟𝑀𝑜𝑣𝑖𝑛𝑔𝑋= 𝐸(1
+𝑝)
+𝑥~𝒩(0,1)
+Train Mode
+Test  Mode
+𝑋= 𝑎1
+𝑝𝑥
+𝑋
+𝑥~𝒩(0,1)
+𝜇= 𝐸𝑋, 𝜎2 = 𝑉𝑎𝑟𝑋, ෠𝑋= 𝑋−𝜇
+𝜎2 + 𝜀
+𝐸𝑀𝑜𝑣𝑖𝑛𝑔𝑋←𝐸(𝜇)
+𝑉𝑎𝑟𝑀𝑜𝑣𝑖𝑛𝑔𝑋←𝐸(𝜎2)
+Dropout 𝑎~Bernoulli(𝑝)
+BN
+0
+20
+40
+60
+80
+100
+BN layer index on DenseNet trained on CIFAR100
+0.5
+1.0
+1.5
+2.0
+2.5
+3.0
+3.5
+max( real_vari
+moving_vari , moving_vari
+real_vari )
+Test Acc 77.42%, No Dropout in each bottleneck
+Test Acc 68.55%, Dropout 0.5 in each bottleneck
+Figure 1. Up: a simpliﬁed mathematical illustration of “variance
+shift”. In test mode, the neural variance of X is different from
+that in train mode caused by Dropout, yet BN attempts to treat that
+variance as the popular statistics accumulated from training. Note
+that p denotes the Dropout retain ratio and a comes from Bernoulli
+distribution which has probability p of being 1. Down: variance
+shift in experimental statistics on DenseNet trained on CIFAR100
+dataset. The curves are both calculated from the same training
+data. “moving vari” is the moving variance (take its mean value
+instead if it is a vector) that the i-th BN layer accumulates during
+the entire learning, and “real vari” stands for the real variance of
+neural response before the i-th BN layer in inference.
+recognition [9, 5, 3] and even natural language processing
+[18, 15]. Before the birth of Batch Normalization (BN),
+it became a necessity of almost all the state-of-the-art net-
+works and successfully boosted their performances against
+overﬁtting risks, despite its amazing simplicity.
+Ioffe and Szegedy [17] demonstrated BN, a powerful
+2682
+
+skill that not only sped up all the modern architectures but
+also improved upon their strong baselines by acting as reg-
+ularizers. Therefore, BN has been adopted in nearly all the
+recent network structures [31, 30, 13, 34] and demonstrates
+its great practicability and effectiveness.
+However, the above two powerful methods always fail
+to obtain an extra reward when combined together prac-
+tically [19].
+In fact, a modern network even performs
+worse and unsatisfactorily when it is equipped with BN
+and Dropout simultaneously in their bottleneck blocks.
+[17] had already realized that BN eliminates the need for
+Dropout in some cases, and thus conjectured that BN pro-
+vides similar regularization beneﬁts as Dropout intuitively.
+More evidences are provided in recent architectures such as
+ResNet/PreResNet [10, 11], ResNeXt [32], DenseNet [16],
+where the best performances are all obtained by BN with
+the absence of Dropout. Interestingly, a recent study Wide
+ResNet (WRN) [33] show that it is positive for Dropout to
+be applied in the WRN’s bottleneck blocks with a very large
+feature dimension. So far, previous clues leave us a mys-
+tery about the confusing and complicated relations between
+Dropout and BN. Why do they conﬂict in most of the com-
+mon modern architectures? Why do they cooperate friendly
+sometimes as in WRN?
+We discover the key to understand the disharmony be-
+tween Dropout and BN is the inconsistent behaviors of neu-
+ral variance [12] during the switch of networks’ state. Con-
+sidering one neural response X as illustrated in Fig. 1, when
+the state changes from training to test, Dropout will scale
+the response by its Dropout retain ratio (i.e. p) that actu-
+ally changes the neural variance as in learning. However,
+BN still maintains its statistical moving variance of X, as in
+most of the common Deep Learning toolboxes’ (e.g., ten-
+sorﬂow [1], pytorch [24] and mxnet [4]) implementations.
+This mismatch of variance could lead to a instability (see
+red curve in Fig. 1). As the signals go deeper, the numer-
+ical deviation on the ﬁnal predictions may amplify, which
+drops the system’s peformance. We name this scheme as
+“variance shift” for simplicity. Instead, without Dropout in
+every bottleneck block, the real neural variances in infer-
+ence appear very closely to the moving ones accumulated
+by BN (see blue curve in Fig. 1), which is also preserved
+with a higher test accuracy.
+Theoretically, we deduced the “variance shift” under two
+general conditions in modern networks’ bottleneck blocks,
+and found a satisﬁed explanation for the aforementioned
+mystery between Dropout and BN. Furthermore, a large
+range of experimental statistics from four representative
+modern convolutional networks (i.e., PreResNet, ResNeXt,
+DenseNet, Wide ResNet) on CIFAR10/100 datasets veriﬁed
+our ﬁndings. Finally, we summarized the understandings
+based on our theory and experiments, which can serve as
+guidelines in practice.
+2. Related Work and Preliminaries
+Dropout [28] can be interpreted as a way of regulariz-
+ing a neural network by adding noise to its hidden units.
+Speciﬁcally, it involves multiplying hidden activations by
+Bernoulli distributed random variables which take the value
+1 with probability p (0 ≤p ≤1) and 0 otherwise. Im-
+portantly, the test scheme is quite different from training.
+During training, the information ﬂow goes through the dy-
+namic sub-network. In the test phase, the neural responses
+are scaled by the Dropout retain ratio. In order to approxi-
+mate an equally weighted geometric mean of the predictions
+of an exponential number of learned models that share pa-
+rameters. Consider a feature vector x = (x1 . . . xd) with
+channel dimension d, xk = akxk(k = 1 . . . d) during the
+training phase if we apply Dropout on x, where ak ∼P
+comes from the Bernoulli distribution [7]:
+P(ak) =
+ 1 −p,
+ak = 0
+p,
+ak = 1 ,
+(1)
+and a = (a1 . . . ad) is a vector of independent Bernoulli
+random variables.
+At test time for Dropout, one should
+scale down the weights by multiplying them by a factor of
+p. As introduced in [28], another way to achieve the same
+effect is to scale up the retained activations by multiplying
+by 1
+p at training time and not modifying the weights at test
+time. It is more popular on practical implementations, thus
+we employ this formula of Dropout in both analyses and
+experiments. Therefore, the hidden activation in the train-
+ing phase is: bxk = ak 1
+pxk, whilst in inference it becomes
+simple like: bxk = xk.
+Batch Normalization (BN) [17] proposes a determinis-
+tic information ﬂow by normalizing each neuron into zero
+mean and unit variance. Considering values of x (for clar-
+ity, x ≡xk) over a mini-batch: B = {x(1)...(m)} with m
+instances, we have the form of “normalize” part:
+µ = 1
+m
+m
+X
+i=1
+x(i), σ2 = 1
+m
+m
+X
+i=1
+(x(i) −µ)2, bx(i) = x(i) −µ
+√
+σ2 + ǫ
+,
+(2)
+where µ and σ2 participate in the backpropagation. Note
+that we do not consider the “scale and shift” part in BN be-
+cause the key of “variance shift” exists in its “normalize”
+part. The normalization of activations that depends on the
+mini-batch allows efﬁcient training, but is neither necessary
+nor desirable during inference [25]. Therefore, BN accu-
+mulates the moving averages of neural means and variances
+during learning to track the accuracy of a model as it trains:
+EMoving(x) ←EB(µ), V arMoving(x) ←E
+′
+B(σ2),
+(3)
+where EB(µ) denotes the expectation of µ from multiple
+training mini-batches B and E
+′
+B(σ2) denotes the expecta-
+tion of the unbiased variance estimate (i.e.,
+m
+m−1 · EB(σ2))
+2683
+
+Dropout
+BN
+Dropout
+Convolution
+BN
+𝚾
+𝚾
+(a)
+(b)
+𝑋
+𝑋
+...
+...
+...
+...
+Figure 2. Two general cases for analyzing variance shift in modern
+networks’ bottleneck blocks.
+over multiple training mini-batches. They are all obtained
+by implementations of moving averages [17] and are ﬁxed
+for linear transform during inference:
+bx =
+x −EMoving(x)
+q
+V arMoving(x) + ǫ
+.
+(4)
+3. Theoretical Analyses
+From the preliminaries, one can notice that Dropout only
+ensures an “equally weighted geometric mean of the pre-
+dictions of an exponential number of learned models” by
+the approximation from its test policy, as introduced in the
+original paper [28]. This scheme poses the variance of the
+hidden units unexplored in a Dropout model. Therefore, the
+central idea is to investigate the variance of the neural re-
+sponse before a BN layer, where the Dropout is previously
+applied. Following [8], we ﬁrst start by studying the lin-
+ear regime. Further, if a Dropout layer is applied after the
+last BN layer in this bottleneck block, it will be followed by
+the ﬁrst BN layer in the next bottleneck block. Therefore,
+we only need to consider the cases where Dropout comes
+before BN. Meanwhile, we also need to consider the num-
+ber of convolutional layers between Dropout and BN. 0 or
+1 convolutional layer is obviously necessary for investiga-
+tions, yet 2 or more convolutional layers can be attributed to
+the 1 case via similar analyses. To conclude, we have two
+cases generally, as shown in Fig. 2. Importantly, the Wide
+ResNet with Dropout exactly follows the case (b) formula-
+tion.
+In case (a), the BN layer is directly subsequent to the
+Dropout layer and we only need to consider one neural re-
+sponse X = ak 1
+pxk, where k = 1 . . . d in training phase
+and X = xk in test phase.
+In case (b), the feature vector x = (x1 . . . xd) is passed
+into a convolutional layer (similar deduction can be con-
+ducted here if it is a fully connected layer) to form the neu-
+ral response X. We also regard its corresponding weights
+to be w = (w1 . . . wd), hence we get X = Pd
+i=1 wiai 1
+pxi
+for training and X = Pd
+i=1 wixi for testing.
+For the ease of deduction, we assume that the inputs all
+come from the same distribution with mean c and variance
+v (i.e., E(xi) = c, V ar(xi) = v, v > 0 for any i = 1 . . . d).
+We let the ai and xi be mutually independent, considering
+the property of Dropout. Due to the aforementioned deﬁni-
+tion, ai and aj are mutually independent as well.
+3.1. Case (a)
+By using the deﬁnition of the variance and following the
+paradigms above, we have that
+V arT rain(X)
+= 1
+p2 E(a2
+k)E(x2
+k)−1
+p2 (E(ak)E(xk))2 = 1
+p(c2 + v)−c2.
+(5)
+In inference, BN keeps the moving average of variance (i.e.,
+E
+′
+B( 1
+p(c2 + v) −c2)) ﬁxed. That is, BN wishes that the
+variance of neural response X, which comes from the input
+images initially, is supposed to be close to E
+′
+B( 1
+p(c2 + v) −
+c2). However, Dropout breaks the harmony when it comes
+to its test stage by having X = xk to get V arT est(X) =
+V ar(xk) = v.
+If putting V arT est(X) into the unbiased variance esti-
+mate, it becomes E
+′
+B(v) which is obviously different from
+the popular statistic E
+′
+B( 1
+p(c2 +v)−c2) of BN during train-
+ing when Dropout (p < 1) is applied. Therefore, the shift
+ratio △is obtained by
+△(p) = V arT est(X)
+V arT rain(X) =
+v
+1
+p(c2 + v) −c2 .
+(6)
+In case (a), the variance shift happens via a coefﬁcient
+△(p) ≤1. Since modern neural networks carry a deep
+feedforward topologic structure, the deviate numerical ma-
+nipulations can lead to more uncontrollable numerical out-
+puts of subsequent layers (Fig. 1). It brings the chain reac-
+tion of ampliﬁed shift of variances (even affects the means
+further) in every BN layers sequentially, as the networks go
+deeper. We will show that it directly leads to a dislocation
+of ﬁnal predictions and makes the system suffer from a per-
+formance drop later in the statistical experimental part (e.g.,
+Figs. 4 and 5 in Section 4).
+In this design (i.e., BN directly follows Dropout), if we
+want to alleviate the variance shift risks, i.e., △(p) →1, the
+only thing we can do is to eliminate Dropout which means
+setting the Dropout retain ratio p →1. Fortunately, the
+architectures where Dropout brings beneﬁts (e.g., in Wide
+ResNet) do not follow this type of arrangement. In fact,
+they adopt the case (b) in Fig. 2, which is more common in
+practice, and we will describe it in details as follows.
+3.2. Case (b)
+At this time, X is obtained by Pd
+i=1 wiai 1
+pxi during
+training, where w denotes for the corresponding weights
+for x, along with the Dropout applied. For the ease of de-
+duction, we assume that in the very later epoch of training,
+the weights of w remains constant, giving that the gradi-
+ents become signiﬁcantly close to zero. Similarly, we can
+2684
+
+0
+20
+40
+60
+80
+100
+Convolutional Layer Index of Networks
+0.0
+0.1
+0.2
+0.3
+0.4
+0.5
+0.6
+0.7
+0.8
+0.9
+1.0
+Mean of (cos(θ))2
+PreResNet
+ResNeXt
+WRN
+DenseNet
+0
+1000
+2000
+3000
+4000
+5000
+6000
+Weight Dimension d of Convolutional Filter
+0
+20
+40
+60
+80
+100
+Mean of d(cos(θ))2
+PreResNet
+ResNeXt
+WRN
+DenseNet
+Figure 3. Statistical mean values of (cos θ)2 and d(cos θ)2.
+These four modern architectures are trained without Dropout
+on CIFAR100, respectively.
+We observe that (cos θ)2 lies in
+(0.01, 0.10) approximately in every network structure and various
+datasets. Interestingly, the term d(cos θ)2 in WRN is signiﬁcantly
+bigger than those on other networks mainly due to its larger chan-
+nel width d.
+expand V arT rain(X) as:
+V arT rain(X) = Cov(
+d
+X
+i=1
+wiai
+1
+pxi,
+d
+X
+i=1
+wiai
+1
+pxi)
+= (1
+p(c2 + v) −c2)(
+d
+X
+i=1
+w2
+i + ρax
+d
+X
+i=1
+d
+X
+j̸=i
+wiwj),
+(7)
+where ρax
+i,j =
+Cov(aixi,ajxj)
+√
+V ar(aixi)√
+V ar(ajxj) ∈[−1, 1]. For the
+ease of deduction, we simplify all the linear correlation co-
+efﬁcients to be the same as a constant ρax = ρax
+i,j, ∀i, j =
+1 . . . d, i̸ = j. Similarly, V arT est(X) is obtained by
+V arT est(X) = Cov(
+d
+X
+i=1
+wixi,
+d
+X
+i=1
+wixi)
+= v(
+d
+X
+i=1
+w2
+i + ρx
+d
+X
+i=1
+d
+X
+j̸=i
+wiwj),
+(8)
+where ρx
+i,j =
+Cov(xi,xj)
+√
+V ar(xi)√
+V ar(xj) ∈[−1, 1], and we also
+have a constant ρx = ρx
+i,j, ∀i, j = 1 . . . d and i̸ = j. Since
+ai and xi, ai and aj are mutually independent, we can get
+the relation between ρax and ρx:
+ρax = ρax
+i,j =
+Cov(aixi, ajxj)
+p
+V ar(aixi)
+p
+V ar(ajxj)
+=
+v
+1
+p(c2 + v) −c2 ρx
+i,j =
+v
+1
+p(c2 + v) −c2 ρx.
+(9)
+According to Eqs. (7), (8) and (9), the variance shift for
+case (b) can be written as:
+△(p, d) = V arT est(X)
+V arT rain(X)
+=
+v + vρx(d(cos θ)2 −1)
+1
+p(c2 + v) −c2 + vρx(d(cos θ)2 −1),
+(10)
+where (cos θ)2 comes from the expression:
+Table 1. Averaged means of (cos θ)2 and d(cos θ)2 over all the
+convolutional layers on four representative networks.
+Networks
+CIFAR10
+CIFAR100
+(cos θ)2
+d(cos θ)2
+(cos θ)2
+d(cos θ)2
+PreResNet-110 [11]
+0.03546
+2.91827
+0.03169
+2.59925
+ResNeXt-29 [32]
+0.02244
+14.78266
+0.02468
+14.72835
+WRN-28-10 [33]
+0.02292
+52.73550
+0.02118
+44.31261
+DenseNet-BC [16]
+0.01538
+3.83390
+0.01390
+3.43325
+(Pd
+i=1 wi)2
+d · Pd
+i=1 w2
+i
+= (
+Pd
+i=1 1 · wi
+qPd
+i=1 12
+qPd
+i=1 w2
+i
+)
+2
+= (cos θ)2,
+(11)
+and θ denotes for the angle between vector w and vector
+(1 . . . 1) ∈Rd. To empirically prove that d(cos θ)2 scales
+approximately linear to d, here we made rich calculations
+w.r.t the terms d(cos θ)2 and (cos θ)2 on four modern ar-
+chitectures1 trained on CIFAR10/100 datasets (Table 1 and
+Fig. 3.2). Based on Table 1 and Fig. 3.2, we observe that
+(cos θ)2 lies in (0.01, 0.10) stably in every type of the net-
+work whilst d(cos θ)2 tends to increase in parallel when d
+grows. From Eq. (10), the inequation
+V arT est(X)
+V arT rain(X) < 1
+holds obviously when p < 1. If we want V arT est(X) to be
+close with V arT rain(X), we need this term
+△(p, d)=
+vρx +
+v−vρx
+d(cos θ)2
+vρx+
+1
+p v−vρx+( 1
+p −1)c2
+d(cos θ)2
+=
+vρx(d(cos θ)2 −1) + v
+vρx(d(cos θ)2−1)+ 1
+p (c2 + v) −c2
+(12)
+to approach 1. There are two ways to achieve △(p, d) →1:
+• p →1: maximizing the Dropout retain ratio p (ideally
+up to 1 which means Dropout is totally eliminated);
+• d →∞: growing the width of channel exactly as the
+Wide ResNet did to enlarge d.
+4. Statistical Experiments
+We conduct extensive statistical experiments to check the
+correctness of above deduction in this section. Four mod-
+ern architectures including DenseNet [16], PreResNet [11],
+ResNeXt [32] and Wide ResNet (WRN) [33] are adopted
+on CIFAR10 and CIFAR100 datasets.
+Datasets. The two CIFAR datasets [20] consist of col-
+ored natural scene images, with 32×32 pixel each. The
+training and test sets contain 50k images and 10k images
+respectively. CIFAR10 (C10) has 10 classes and CIFAR100
+(C100) has 100. For data preprocessing, we normalize the
+data by using the channel means and standard deviations.
+For data augmentation, we adopt a standard scheme that is
+widely used in [11, 16, 21, 23, 22, 27, 29]: the images are
+ﬁrst zero-padded with 4 pixels on each side, then a 32×32
+1For the convolutional ﬁlters which have larger than 1 ﬁlter size as
+k × k, k > 1, we vectorise them by expanding its channel width d to
+d × k × k while maintaining all the weights.
+2685
+
+0
+20
+40
+60
+80
+100
+120
+140
+160
+180
+[Dropout-(a) C10] BN index on PreResNet
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+30
+[Dropout-(a) C10] BN index on ResNeXt
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+[Dropout-(a) C10] BN index on WRN
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+[Dropout-(a) C10] BN index on DenseNet
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+120
+140
+160
+180
+[Dropout-(a) C100] BN index on PreResNet
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+30
+[Dropout-(a) C100] BN index on ResNeXt
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+[Dropout-(a) C100] BN index on WRN
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+[Dropout-(a) C100] BN index on DenseNet
+1.0
+1.5
+2.0
+2.5
+3.0
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+120
+140
+160
+180
+[Dropout-(b) C10] BN index on PreResNet
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+30
+[Dropout-(b) C10] BN index on ResNeXt
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+[Dropout-(b) C10] BN index on WRN
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+[Dropout-(b) C10] BN index on DenseNet
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+120
+140
+160
+180
+[Dropout-(b) C100] BN index on PreResNet
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+30
+[Dropout-(b) C100] BN index on ResNeXt
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+5
+10
+15
+20
+25
+[Dropout-(b) C100] BN index on WRN
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+0
+20
+40
+60
+80
+100
+[Dropout-(b) C100] BN index on DenseNet
+1.00
+1.05
+1.10
+1.15
+1.20
+shift ratio
+Dropout 0.0
+Dropout 0.1
+Dropout 0.3
+Dropout 0.5
+Dropout 0.7
+PreResNet
+ResNeXt
+WRN
+DenseNet
+Dropout-(a) C10
+0
+5
+10
+15
+20
+Error rate (%)
+0.0
+0.1
+0.3
+0.5
+0.7
+PreResNet
+ResNeXt
+WRN
+DenseNet
+Dropout-(a) C100
+0
+5
+10
+15
+20
+25
+30
+35
+40
+Error rate (%)
+0.0
+0.1
+0.3
+0.5
+0.7
+PreResNet
+ResNeXt
+WRN
+DenseNet
+Dropout-(b) C10
+0
+1
+2
+3
+4
+5
+6
+7
+8
+Error rate (%)
+0.0
+0.1
+0.3
+0.5
+0.7
+PreResNet
+ResNeXt
+WRN
+DenseNet
+Dropout-(b) C100
+0
+5
+10
+15
+20
+25
+30
+Error rate (%)
+0.0
+0.1
+0.3
+0.5
+0.7
+Figure 4. See by columns. Visualizations about “variance shift” on BN layers of four modern networks w.r.t: 1) Dropout type; 2) Dropout
+drop ratio; 3) dataset, along with their test error rates (the 5th row). Obviously, WRN is less inﬂuenced by Dropout (e.g., in 3rd row and 4th
+column) when the Dropout-(b) drop ratio ≤0.5, and thus it even enjoys an improvement with Dropout applied with BN in each bottleneck.
+crop is randomly sampled from them and half of the images
+are horizontally ﬂipped.
+Networks with Dropout. The four modern architectures
+are all chosen from the open-source codes written in pytorch
+that can reproduce the results reported in previous papers.
+Speciﬁcally, there are PreResNet-110 [11], ResNeXt-29, 8
+× 64 [32], WRN-28-10 [33] and DenseNet-BC (L=100,
+k=12) [16]. Since the BN layers are already developed as
+the indispensible components of their body structures, we
+arrange Dropout that follows the two cases in Fig. 2:
+(a) We assign all the Dropout layers only and right be-
+fore all the bottlenecks’ last BN layers in these four net-
+works, neglecting their possible Dropout implementations
+(as in DenseNet [16] and Wide ResNet [33]). We denote
+this design to be models of Dropout-(a).
+(b) We follow the assignment of Dropout in Wide
+ResNet [33], which ﬁnally improves WRNs’ overall perfor-
+mances, to place the Dropout before the last Convolutional
+layer in every bottleneck block of PreResNet, ResNeXt and
+DenseNet. This scheme is denoted as Dropout-(b) models.
+Statistics of variance shift. Assume a network G con-
+tains n BN layers in total. We arrange these BN layers from
+shallow to deep by giving them indices that range from 1
+to n accordingly. The whole statistical manipulation is con-
+ducted by the following three steps:
+(1) Calculate moving vari, i ∈{1, ..., n}: when G is
+trained until convergence, each BN layer obtains the mov-
+ing average of neural variance (the unbiased variance esti-
+mate) from the feature-map that it receives during the en-
+tire learning procedure. We denote that variance as mov-
+ing var. Since the moving var for every BN layer is a vector
+(whose length is equal to the amount of channels of previous
+2686
+
+Table 2. Averaged shift ratios over all the BN layers of Dropout-(b)
+models on CIFAR100 dataset. Smaller is better for stability.
+Dropout ratios:
+0.1
+0.3
+0.5
+0.7
+PreResNet-110 [11]
+1.008945
+1.040766
+1.052092
+1.076403
+ResNeXt-29 [32]
+1.006296
+1.032514
+1.058549
+1.134871
+WRN-28-10 [33]
+1.003485
+1.006466
+1.013873
+1.033254
+DenseNet-BC [16]
+1.013859
+1.015065
+1.036019
+1.042925
+feature-map), we leverage its mean value to represent mov-
+ing var instead, in purpose of an ease visualization. Further,
+we denote moving vari as the moving var of i-th BN layer.
+(2) Calculate real vari, i ∈{1, ..., n}: after training,
+we ﬁx all the parameters of G and set its state to the evalua-
+tion mode (hence the Dropout will apply its inference policy
+and BN will freeze its moving averages of means and vari-
+ances). The training data is again utilized for going through
+G within a certain of epochs, in order to get the real expec-
+tation of neural variances on the feature-maps before each
+BN layer. Data augmentation is also kept to ensure that ev-
+ery possible detail for calculating neural variances remains
+exactly the same with training. Importantly, we adopt the
+same moving average algorithm to accumulate the unbiased
+variance estimates. Similarly in (1), we let the mean value
+of real variance vector be real vari before the i-th BN layer.
+(3) Get “shift ratio” = max(
+real vari
+moving vari , moving vari
+real vari ), i ∈
+[1, n]: since we focus on the shift, the scalings are all kept
+above 1 by their reciprocals if possible in purpose of a bet-
+ter view. Various Dropout drop ratios [0.0, 0.1, 0.3, 0.5, 0.7]
+are applied for comparisons in Fig. 4. The corresponding
+error rates are also included in each column. To be spe-
+ciﬁc, we also calculate all the averaged shift ratios over the
+entire networks under drop ratio 0.1, 0.3, 0.5, 0.7 to show
+the quantitive analyses based on Fig. 4 in Table 2. The re-
+sults demonstrate that WRNs’ shift ratios are considerably
+smaller than other counterparts in every Dropout setting.
+The statistical experiments conﬁrm our analyses. In
+these four columns of Fig. 4, we discover that when the
+drop ratio is relatively small (i.e., 0.1), the green curves
+go close to the blue ones (i.e., models without Dropout),
+thus their performances are comparable or even better to the
+baselines. It agrees with our previous deduction that when-
+ever in (a) or (b) case, decreasing drop ratio 1 −p will al-
+leviate the variance shift risks. Furthermore, in Dropout-(b)
+models (i.e., the last two columns) we ﬁnd that, for WRNs,
+the curves with drop ratio 0.1, 0.3 even 0.5 approach closer
+to the one with 0.0 than other networks, and they all out-
+perform the baseline. It also aligns with our analyses since
+WRN has a signiﬁcantly larger channel dimension d, and
+it ensures that a slightly larger p will not explode the neu-
+ral variance too much. Furthermore, the statistics on Ta-
+ble 2 also support our previous deduction that WRN is
+less inﬂuenced by Dropout in terms of variance shift ratio,
+and its performance consistently improves when drop ra-
+Figure 5. Examples of inconsistent neural responses between train
+mode and test mode of DenseNet Dropout-(a) 0.5 trained on CI-
+FAR10 dataset. These samples are from the training data, whilst
+they are correctly classiﬁed by the model during learning yet er-
+roneously judged in inference, despite all the ﬁxed model param-
+eters. Variance shift ﬁnally leads to the prediction shift that drops
+the performance.
+tio < 0.5, whilst other models get stucked or perform even
+worse when drop ratio reaches 0.3 (last row in Fig. 4).
+Neural responses (of the last layer before softmax)
+for training data are unstable from training stage to test
+stage. To get a clearer understanding of the numerical dis-
+turbance that the variance shift brings ﬁnally, a bundle of
+images (from training data) are drawn with their neural re-
+sponses before the softmax layer in both training stage and
+test stage (Fig. 5). From those pictures and their responses,
+we can ﬁnd that with all the weights of networks ﬁxed, only
+a mode transfer (from train to test) will change the distri-
+bution of the ﬁnal responses even in the training set, and
+it leads to a wrong classiﬁcation consequently. It proves
+that the predictions of training data differs between train-
+ing stage and test stage when a network is equipped with
+Dropout and BN layers in their bottlenecks. Therefore, we
+conﬁrm that the unstable numerical behaviors are the fun-
+damental reasons for the performance drop.
+Only an adjustment for moving means and variances
+will bring an improvement, despite all other parameters
+ﬁxed. Given that the moving means and variances of BN
+will not match the real ones during test, we attempt to ad-
+just these values by passing the training data again under
+the evaluation mode. In this way, the moving average algo-
+rithm [17] can also be applied. After shifting the moving
+statistics to the real ones by using the training data, we can
+have the model performed on the test set. From Table 3,
+All the Dropout-(a)/(b) 0.5 models outperform their base-
+lines by having their moving statistics adjusted. Signiﬁcant
+improvements (e.g., ∼2 and ∼4.5 gains for DenseNet on
+CIFAR10 and on CIFAR100 respectively) can be observed
+in Dropout-(a) models. It again veriﬁes that the drop of per-
+formance could be attributed to the “variance shift”: a more
+2687
+
+Table 3. Adjust BN’s moving mean/variance by running moving
+average algorithm on training data under test mode. These error
+rates (%) are all averaged from 5 parallel runnings with different
+random initial seeds. “-A” means the corresponding adjustment.
+For comparisons, we also list the performances of these models
+without Dropout. The best records are marked red.
+C10
+Dropout-(a)
+Dropout-(b)
+w/o Dropout
+0.5
+0.5-A
+0.5
+0.5-A
+PreResNet
+8.42
+6.42
+5.85
+5.77
+5.02
+ResNeXt
+4.43
+3.96
+4.09
+3.93
+3.77
+WRN
+4.59
+4.20
+3.81
+3.71
+3.97
+DenseNet
+8.70
+6.82
+5.63
+5.29
+4.72
+C100
+Dropout-(a)
+Dropout-(b)
+w/o Dropout
+0.5
+0.5-A
+0.5
+0.5-A
+PreResNet
+32.45
+26.57
+25.50
+25.20
+23.73
+ResNeXt
+19.04
+18.24
+19.33
+19.09
+17.78
+WRN
+21.08
+20.70
+19.48
+19.15
+19.17
+DenseNet
+31.45
+26.98
+25.00
+23.92
+22.58
+0
+10
+20
+30
+40
+50
+60
+70
+80
+Number of samples used for Monte-Carlo averaging (k) on CIFAR100
+23
+24
+25
+26
+27
+28
+29
+Test error (%)
+Monte-Carlo Model Averaging on Dropout-(b) 0.5 PreResNet
+Approximate Averaging by Weight Scaling on Dropout-(b) 0.5 PreResNet
+Dropout-(b) 0.0 PreResNet (without Dropout)
+Figure 6. Monte-Carlo model averaging vs. weight scaling vs. no
+Dropout. The ensemble of models which avoid “variance shift”
+risks still underperforms the baseline trained without Dropout.
+proper popular statistics with smaller variance shift could
+recall a bundle of erroneously classiﬁed samples back to the
+right ones. However, except for WRN, the performances of
+other architectures after adjusting statistics still underper-
+form their counterparts without Dropout. This cue shows
+that for most structures, shifting moving statistics via train-
+ing data can not make up for the performance gap.
+Although Monte-Carlo model averaging can avoid
+“variance shift”, it costs plenty of time and limits the
+performance.. The efﬁcient test time procedure that the
+original Dropout [28] propose is to do an approximate
+model combination by scaling down the weights of the
+trained neural network. And it is exactly the central rea-
+son which is responsible for the variance shift risks, as it
+only ensures the stability of neural means, rather the vari-
+ances. Therefore, a natural question comes out: what if
+we try to make predictions by sampling k neural nets using
+Dropout for each test case and average their predictions?
+Theoretically, applying Dropout in the test phase will avoid
+the “variance shift” yet slightly harm the performance. Al-
+though it is shown very expensive in [28], we are still in-
+teresting how many samples networks are needed to match
+the performance of the approximate averaging method or
+the baseline models without Dropout.
+Here we take the
+Dropout-(b) 0.5 PreResNet model as an example and do
+classiﬁcation on CIFAR100 by averaging the predictions of
+k randomly sampled neural networks.
+From Fig. 6, we can ﬁnd that nearly 10 samples of net-
+works can approach the results of weight scaling. And more
+rounds of runnings will give a slight gain in the end but can
+not reach the performance of the baseline without Dropout.
+To conclude, these sampled networks still cannot compen-
+sate the performance drop with such an expensive way in
+the test phase.
+5. Strategy to Combine Them Better
+Since we get a clear knowledge about the disharmony be-
+tween Dropout and BN, we can easily develop an approach
+to combine them together, to see whether an extra improve-
+ment can be obtained. In this section, we introduce one pos-
+sible solution that slightly modiﬁes the formula of Dropout
+and make it less sensitive to variance, which can alleviate
+the shift problem and stabilize the numerical behaviors.
+The drawbacks of vanilla Dropout lie in the weight scale
+during the test phase, which may lead to a large disturbance
+on statistical variance. This clue can push us to think: if
+we ﬁnd a scheme that functions like Dropout but carries a
+lighter variance shift, we may stabilize the numerical be-
+haviors of neural networks, thus the ﬁnal performance will
+probably beneﬁt from such stability. Here we take the case
+(a) as an example for investigations where the variance shift
+rate is
+v
+1
+p (c2+v)−c2 = p (we let c = 0 for simplicity in
+this discussion). That is, if we set the drop ratio (1 −p)
+as 0.1, the variance would be scaled by 0.9 when the net-
+work is switched from training to test. Inspired by the orig-
+inal Dropout [28], where the authors also proposed another
+form of Dropout that amounts to adding a Gaussian dis-
+tributed random variable with zero mean and standard de-
+viation equal to the activation of the unit, i.e., xi + xir and
+r ∼N(0, 1), we further modify r as a uniform distribution
+that lies in [−β, β], where 0 ≤β ≤1. Therefore, each hid-
+den activation would be X = xi + xiri and ri ∼U(−β, β)
+[6]. We name this form of Dropout as “Uout” for simplicity.
+With the mutually independent distribution between xi and
+ri hold, we apply X = xi+xiri, ri ∼U(−β, β) in training
+mode and X = xi in test. Similarly, in the simpliﬁed case
+2688
+
+Table 4. Apply new form of Dropout (i.e. Uout) in Dropout-(b)
+models. These error rates (%) are all averaged from 5 parallel run-
+nings with different random initial seeds. The numbers in brackets
+denote the values of β relating to the performances.
+C10 β
+0.0
+[0.2, 0.3, 0.5]
+PreResNet
+5.02
+4.85 (0.2)
+ResNeXt
+3.77
+3.75 (0.3)
+WRN
+3.97
+3.79 (0.5)
+DenseNet
+4.72
+4.61 (0.5)
+C100 β
+0.0
+[0.2, 0.3, 0.5]
+PreResNet
+23.73
+23.53 (0.3)
+ResNeXt
+17.78
+17.72 (0.2)
+WRN
+19.17
+18.87 (0.5)
+DenseNet
+22.58
+22.30 (0.5)
+of c = 0, we can deduce the variance shift again as follows:
+V arT est(X)
+V arT rain(X) =
+V ar(xi)
+V ar(xi + xiri) =
+v
+E((xi + xiri)2)
+=
+v
+E(x2
+i ) + 2E(x2
+i )E(ri) + E(x2
+i )E(r2
+i ) =
+3
+3 + β2 .
+(13)
+Given β as 0.1, the new variance shift rate would be
+300
+301 ≈0.9966777 which is much closer to 1.0 than the
+previous 0.9 in case (a). A list of experiments is hence
+employed based on those four modern networks under
+Dropout-(b) settings in Table 4.
+We search β in range
+of [0.2, 0.3, 0.5] to ﬁnd optimal results. We observe that
+“Uout” with larger ratios tends to perform favorably well,
+which indicates its superior stability. Except for ResNeXt,
+nearly all the architectures achieved up to 0.2 ∼0.3
+increase of accuracy on both CIFAR10 and CIFAR100
+dataset.
+Beyond Uout, we discover that adding only one Dropout
+layer right before the softmax layer can avoid the variance
+shift risks since there are no following BN layers. We eval-
+uate several state-of-the-art models on the ImageNet vali-
+dation set (Table 5), and observe consistent improvements
+when drop ratio 0.2 is employed after the last BN layers on
+the large scale dataset. The beneﬁts of doing so also conﬁrm
+the effectiveness of our theory.
+ImageNet drop ratio
+top-1 err.
+top-5 err.
+0.0
+0.2
+0.0
+0.2
+ResNet-200 [10]
+21.70
+21.48
+5.80
+5.55
+ResNeXt-101 [32]
+20.40
+20.17
+5.30
+5.12
+Table 5. Error rates (%) on ImageNet validation set.
+6. Summary of Guidelines
+According to the analyses and experiments, we can get
+the following understandings as guidelines:
+• In modern CNN architectures, the original Dropout
+and BN are not recommended to appear in the bottle-
+neck part due to their variance shift conﬂict, except
+that we have a relatively large feature dimension. We
+also suggest the drop ratio < 0.5 since the deduction
+Eq. (12) and the experiments (Fig. 4) show higher drop
+ratio will still break the stability of neural responses in
+any case. To conclude, the shift risk depends on both
+the Dropout ratio and feature dimension.
+• Adjusting the moving means and variances through
+training data is beneﬁcial for improvements, but it
+can not compensate the entire loss in performance,
+compared to the baselines which are trained without
+Dropout. Moreover, the ensemble of predictions from
+networks which apply Dropout during test to avoid
+“variance shift” still underperforms these baselines.
+• We
+understand
+why
+some
+recent
+models
+(e.g.
+Inception-v4 [30], SENet [14]) have adopted one
+Dropout layer after the last BN layer of the entire net-
+work, because it will not lead to the variance shift es-
+sentially based on our theory.
+• We also discover that the form of Dropout can be mod-
+iﬁed, in purpose of reducing their variance shift to
+boost their performances even when they are in the bot-
+tleneck building blocks.
+7. Conclusion
+In this paper, we investigate the “variance shift” phe-
+nomenon when Dropout layers are applied with Batch Nor-
+malization on modern convolutional networks. We discover
+that due to their distinct test policies, neural variance will be
+improper and shifted as the information ﬂows in inference,
+and it leads to the unexpected ﬁnal predictions that drops
+the performance. These understandings can serve as prac-
+tical guidelines for designing novel regularizers or getting
+better practices in the area of Deep Learning.
+Acknowledgments
+The authors would like to thank the editor and the anony-
+mous reviewers for their critical and constructive comments
+and suggestions. This work was supported by the National
+Science Fund of China under Grant No. U1713208, Pro-
+gram for Changjiang Scholars and National Natural Sci-
+ence Foundation of China under Grant No.
+61836014.
+It was also supported by NSF of China (No: 61602246),
+NSF of Jiangsu Province (No: BK20171430), the Funda-
+mental Research Funds for the Central Universities (No:
+30918011319), the open project of State Key Laboratory
+of Integrated Services Networks (Xidian University, ID:
+ISN19-03), the Summit of the Six Top Talents Program
+(No: DZXX-027), and the Young Elite Scientists Sponsor-
+ship Program by CAST (No: 2018QNRC001).
+2689
+
+References
+[1] M. Abadi, P. Barham, J. Chen, Z. Chen, A. Davis, J. Dean,
+M. Devin, S. Ghemawat, G. Irving, M. Isard, et al. Tensor-
+ﬂow: A system for large-scale machine learning. In OSDI,
+volume 16, pages 265–283, 2016.
+[2] Z. Akata, S. Reed, D. Walter, H. Lee, and B. Schiele. Eval-
+uation of output embeddings for ﬁne-grained image classiﬁ-
+cation. In CVPR, pages 2927–2936, 2015.
+[3] D. Amodei, S. Ananthanarayanan, R. Anubhai, J. Bai,
+E. Battenberg, C. Case, J. Casper, B. Catanzaro, Q. Cheng,
+G. Chen, et al. Deep speech 2: End-to-end speech recog-
+nition in english and mandarin. In ICML, pages 173–182,
+2016.
+[4] T. Chen, M. Li, Y. Li, M. Lin, N. Wang, M. Wang, T. Xiao,
+B. Xu, C. Zhang, and Z. Zhang. Mxnet: A ﬂexible and efﬁ-
+cient machine learning library for heterogeneous distributed
+systems. arXiv preprint arXiv:1512.01274, 2015.
+[5] G. E. Dahl, D. Yu, L. Deng, and A. Acero.
+Context-
+dependent pre-trained deep neural networks for large-
+vocabulary speech recognition. IEEE Transactions on audio,
+speech, and language processing, 20(1):30–42, 2012.
+[6] J. Friedman, T. Hastie, and R. Tibshirani. The elements of
+statistical learning, volume 1. Springer series in statistics
+New York, NY, USA:, 2001.
+[7] Y. Gal, J. Hron, and A. Kendall.
+Concrete dropout.
+In
+NeurIPs, pages 3581–3590, 2017.
+[8] X. Glorot and Y. Bengio.
+Understanding the difﬁculty of
+training deep feedforward neural networks. In ICAIS, pages
+249–256, 2010.
+[9] A. Hannun, C. Case, J. Casper, B. Catanzaro, G. Diamos,
+E. Elsen, R. Prenger, S. Satheesh, S. Sengupta, A. Coates,
+et al. Deep speech: Scaling up end-to-end speech recogni-
+tion. arXiv preprint arXiv:1412.5567, 2014.
+[10] K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning
+for image recognition. In CVPR, pages 770–778, 2016.
+[11] K. He, X. Zhang, S. Ren, and J. Sun. Identity mappings in
+deep residual networks. In ECCV, pages 630–645, 2016.
+[12] D. Hendrycks and K. Gimpel. Adjusting for dropout variance
+in batch normalization and weight initialization. 2017.
+[13] A. G. Howard, M. Zhu, B. Chen, D. Kalenichenko, W. Wang,
+T. Weyand, M. Andreetto, and H. Adam. Mobilenets: Efﬁ-
+cient convolutional neural networks for mobile vision appli-
+cations. arXiv preprint arXiv:1704.04861, 2017.
+[14] J. Hu, L. Shen, and G. Sun.
+Squeeze-and-excitation net-
+works. arXiv preprint arXiv:1709.01507, 2017.
+[15] R. Hu, H. Xu, M. Rohrbach, J. Feng, K. Saenko, and T. Dar-
+rell.
+Natural language object retrieval.
+In CVPR, pages
+4555–4564, 2016.
+[16] G. Huang, Z. Liu, K. Q. Weinberger, and L. van der Maaten.
+Densely connected convolutional networks. arXiv preprint
+arXiv:1608.06993, 2016.
+[17] S. Ioffe and C. Szegedy. Batch normalization: Accelerating
+deep network training by reducing internal covariate shift. In
+ICML, pages 448–456, 2015.
+[18] Y. Kim, Y. Jernite, D. Sontag, and A. M. Rush. Character-
+aware neural language models. In AAAI, pages 2741–2749,
+2016.
+[19] G. Klambauer, T. Unterthiner, A. Mayr, and S. Hochreiter.
+Self-normalizing neural networks. In NeurIPs, pages 971–
+980, 2017.
+[20] A. Krizhevsky and G. Hinton. Learning multiple layers of
+features from tiny images. 2009.
+[21] G. Larsson, M. Maire, and G. Shakhnarovich. Fractalnet:
+Ultra-deep neural networks without residuals. arXiv preprint
+arXiv:1605.07648, 2016.
+[22] C.-Y. Lee, S. Xie, P. Gallagher, Z. Zhang, and Z. Tu. Deeply-
+supervised nets. In ICAIS, pages 562–570, 2015.
+[23] M. Lin, Q. Chen, and S. Yan. Network in network. arXiv
+preprint arXiv:1312.4400, 2013.
+[24] A. Paszke, S. Gross, S. Chintala, G. Chanan, E. Yang, Z. De-
+Vito, Z. Lin, A. Desmaison, L. Antiga, and A. Lerer. Auto-
+matic differentiation in pytorch. 2017.
+[25] T. Salimans and D. P. Kingma. Weight normalization: A
+simple reparameterization to accelerate training of deep neu-
+ral networks. In NeurIPs, pages 901–909, 2016.
+[26] A. Shrivastava, T. Pﬁster, O. Tuzel, J. Susskind, W. Wang,
+and R. Webb. Learning from simulated and unsupervised
+images through adversarial training.
+In CVPR, volume 2,
+page 5, 2017.
+[27] J. T. Springenberg, A. Dosovitskiy, T. Brox, and M. Ried-
+miller.
+Striving for simplicity: The all convolutional net.
+arXiv preprint arXiv:1412.6806, 2014.
+[28] N. Srivastava, G. E. Hinton, A. Krizhevsky, I. Sutskever, and
+R. Salakhutdinov. Dropout: a simple way to prevent neural
+networks from overﬁtting. JMLR, 15(1):1929–1958, 2014.
+[29] R. K. Srivastava, K. Greff, and J. Schmidhuber. Training
+very deep networks. In NeurIPS, pages 2377–2385, 2015.
+[30] C. Szegedy, S. Ioffe, V. Vanhoucke, and A. A. Alemi.
+Inception-v4, inception-resnet and the impact of residual
+connections on learning. In AAAI, pages 4278–4284, 2017.
+[31] C. Szegedy, V. Vanhoucke, S. Ioffe, J. Shlens, and Z. Wojna.
+Rethinking the inception architecture for computer vision. In
+CVPR, pages 2818–2826, 2016.
+[32] S. Xie, R. Girshick, P. Doll´ar, Z. Tu, and K. He. Aggregated
+residual transformations for deep neural networks. In CVPR,
+pages 5987–5995, 2017.
+[33] S. Zagoruyko and N. Komodakis. Wide residual networks.
+arXiv preprint arXiv:1605.07146, 2016.
+[34] X. Zhang, X. Zhou, M. Lin, and J. Sun.
+Shufﬂenet: An
+extremely efﬁcient convolutional neural network for mobile
+devices. arXiv preprint arXiv:1707.01083, 2017.
+2690
+

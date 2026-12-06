@@ -1,0 +1,21 @@
+{
+  "pair_id": "pair2",
+  "domain": "computer science / machine learning",
+  "paper_a": {
+    "title": "Wide Residual Networks",
+    "authors": "Sergey Zagoruyko and Nikos Komodakis",
+    "year": 2016,
+    "doi_or_url": "https://arxiv.org/abs/1605.07146"
+  },
+  "paper_b": {
+    "title": "Understanding the Disharmony Between Dropout and Batch Normalization by Variance Shift",
+    "authors": "Xiang Li et al.",
+    "year": 2019,
+    "doi_or_url": "https://openaccess.thecvf.com/content_CVPR_2019/html/Li_Understanding_the_Disharmony_Between_Dropout_and_Batch_Normalization_by_Variance_Shift_CVPR_2019_paper.html"
+  },
+  "conflicting_claim": "Whether combining dropout with batch normalization is a generally useful training choice or can harm performance because of variance shift.",
+  "conflict_type": "no_clear_conflict",
+  "evidence_a": "The paper reports that dropout can act as an effective regularizer in Wide Residual Networks when inserted between convolutional layers. Experiments show improved performance, including reduced test error on CIFAR-100 and SVHN.",
+  "evidence_b": "The paper explains that combining Dropout with Batch Normalization can cause a variance shift between training and testing, leading to unstable predictions and reduced performance. However, Wide Residual Networks can reduce this variance shift because of their larger feature dimensions, allowing Dropout and Batch Normalization to work together effectively in certain settings.",
+  "explanation": "The two papers are not necessarily in conflict. Wide Residual Networks report benefits from dropout in their experiments, while the 2019 paper explains that the effect of combining dropout with Batch Normalization depends on variance shift and experimental conditions. Therefore, their findings can be compatible rather than contradictory"
+}
